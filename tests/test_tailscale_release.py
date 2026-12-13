@@ -34,7 +34,7 @@ class TailscaleReleaseTests(unittest.TestCase):
     def test_derper_uses_existing_push_selection(self):
         root = Path(__file__).resolve().parents[1]
         self.assertEqual(changed_projects(root, ["packages/derper/version"]), ["derper"])
-        self.assertEqual(changed_projects(root, [".github/workflows/derper-release.yml"]), [])
+        self.assertEqual(changed_projects(root, [".github/workflows/release-updates.yml"]), [])
 
     def test_version_commit_selects_only_derper_for_existing_publisher(self):
         repo = Path(__file__).resolve().parents[1]

@@ -33,7 +33,8 @@ class AriaReleaseTests(unittest.TestCase):
     def test_version_commit_selects_aria_for_existing_publisher(self):
         root = Path(__file__).resolve().parents[1]
         self.assertEqual(changed_projects(root, ["packages/aria/version"]), ["aria"])
-        self.assertEqual(release_tag(root / "packages/aria", "a" * 40), "1.3.15")
+        version = (root / "packages/aria/version").read_text().strip()
+        self.assertEqual(release_tag(root / "packages/aria", "a" * 40), version)
 
 
 if __name__ == "__main__":
