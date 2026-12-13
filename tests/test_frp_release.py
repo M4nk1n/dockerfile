@@ -33,7 +33,8 @@ class FrpReleaseTests(unittest.TestCase):
     def test_version_commit_selects_frp_for_existing_publisher(self):
         root = Path(__file__).resolve().parents[1]
         self.assertEqual(changed_projects(root, ["packages/frp/version"]), ["frp"])
-        self.assertEqual(release_tag(root / "packages/frp", "a" * 40), "0.72.0")
+        version = (root / "packages/frp/version").read_text().strip()
+        self.assertEqual(release_tag(root / "packages/frp", "a" * 40), version)
 
 
 if __name__ == "__main__":
