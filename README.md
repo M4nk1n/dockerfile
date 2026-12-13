@@ -41,36 +41,40 @@ Token 直接录入 GitHub Secrets，不提交到代码中。
 构建失败不继续发布该项目；不同项目不保证全部一起成功。发布后检查远端镜像清单是否包含两种架构。
 除下述 Release 检查外，上游基础镜像或远程下载更新不会主动触发本仓库构建。失败或队列已满的任务可在 Actions 页面重跑。
 
+### 上游 Release 自动更新
+
+GitHub 的 Release 事件只会触发发布仓库自己的 workflow，因此 `.github/workflows/release-updates.yml` 每小时第 7 分钟（UTC）依次检查下列项目的上游最新正式 Release，也可在 Actions 页面手动运行（一次检查全部项目）。
+每个项目是一个矩阵任务，`max-parallel: 1` 保证依次执行，后一个任务检出前一个任务推送后的 `main`；单个项目失败不影响其他项目。每个任务只运行该项目对应的 `tests/test_<脚本名>.py`，完整自检由 `docker-publish.yml` 负责。
+该 workflow 使用独立的 `release-updates` 并发队列，不再排在镜像构建后面；有新版本时提交并推送到 `main`，由该 push 触发 `docker-publish.yml` 构建发布，无新版本时不会创建 commit。
+
 ### Tailscale derper 自动更新
 
 新增项目 [`packages/derper`](packages/derper/README.md)，从官方 Release 源码编译。
-`.github/workflows/derper-release.yml` 每小时第 17 分钟检查最新正式版，有变化就更新 `packages/derper/version` 并提交、推送到 `main`，自身不构建镜像。
+检查到最新正式版有变化就更新 `packages/derper/version` 并提交、推送到 `main`，自身不构建镜像。
 该 push 触发原有 `docker-publish.yml`，由它选择 derper 并通过 `run.sh` 发布 `latest` 和官方版本标签（例如 `v1.104.6`），均支持 amd64、arm64。
 新增 Repository secret `CONTENTS_UPDATE_TOKEN`：使用仅授权本仓库、具有 `Contents: Read and write` 权限的 fine-grained PAT；仓库规则须允许该账号向 `main` 推送。不能使用默认 `GITHUB_TOKEN` 代替，否则提交不会触发 push workflow。
 无新版本不提交；手动运行仅立即检查更新。构建失败应重跑原发布任务，更新任务不重复提交同一版本。
-两个 workflow 共用队列。具体配置、限制及运行示例见项目 README。
+具体配置、限制及运行示例见项目 README。
 
 ### Volto 自动更新
 
-`.github/workflows/volto-release.yml` 每小时第 37 分钟检查 [vcarus/volto](https://github.com/vcarus/volto) 最新正式 Release，也可在 Actions 页面手动运行。
+上游为 [vcarus/volto](https://github.com/vcarus/volto)。
 有新版本时将去掉 Release 标签的 `v` 前缀，更新 `packages/volto/version`，然后提交并推送到 `main`；该 push 由 `docker-publish.yml` 选择 volto 并发布 `latest` 和版本标签。
-更新 workflow 复用 `CONTENTS_UPDATE_TOKEN`，并与镜像发布 workflow 共用队列；无新版本时不会创建 commit。
 
 ### frp 自动更新
 
-GitHub 的 Release 事件只会触发发布仓库自己的 workflow，因此 `.github/workflows/frp-release.yml` 每小时第 7 分钟检查 [fatedier/frp](https://github.com/fatedier/frp) 最新正式 Release，也可在 Actions 页面手动运行。
-有新版本时去掉标签的 `v` 前缀，更新 `packages/frp/version`，提交并推送到 `main`；该 push 触发 `docker-publish.yml` 构建并发布 frp。更新 workflow 复用 `CONTENTS_UPDATE_TOKEN`，与镜像发布 workflow 共用队列；无新版本时不会创建 commit。
+上游为 [fatedier/frp](https://github.com/fatedier/frp)。有新版本时去掉标签的 `v` 前缀，更新 `packages/frp/version`，提交并推送到 `main`；该 push 触发 `docker-publish.yml` 构建并发布 frp。
 
 ### AriaNg 自动更新
 
-`.github/workflows/aria-release.yml` 每小时第 57 分钟检查 [mayswind/AriaNg](https://github.com/mayswind/AriaNg) 最新正式 Release，也可在 Actions 页面手动运行。
-有新版本时更新 `packages/aria/version` 并提交、推送到 `main`；该 push 触发 `docker-publish.yml`。构建时 Dockerfile 下载上游标准版 `AriaNg-<版本>.zip` 并部署到 Nginx，不再克隆 DailyBuild 仓库。自动更新复用 `CONTENTS_UPDATE_TOKEN`，与镜像发布 workflow 共用队列。
+上游为 [mayswind/AriaNg](https://github.com/mayswind/AriaNg)。
+有新版本时更新 `packages/aria/version` 并提交、推送到 `main`；该 push 触发 `docker-publish.yml`。构建时 Dockerfile 下载上游标准版 `AriaNg-<版本>.zip` 并部署到 Nginx，不再克隆 DailyBuild 仓库。
 
 ### qBittorrent Enhanced 自动更新
 
-`.github/workflows/qbittorrent-enhanced-release.yml` 每小时第 47 分钟检查 [c0re100/qBittorrent-Enhanced-Edition](https://github.com/c0re100/qBittorrent-Enhanced-Edition) 最新正式 Release，也可在 Actions 页面手动运行。
+上游为 [c0re100/qBittorrent-Enhanced-Edition](https://github.com/c0re100/qBittorrent-Enhanced-Edition)。
 有新版本时更新 `packages/qbittorrent-enhanced/version` 并提交、推送到 `main`；确认对应的 `linuxserver/qbittorrent` 基础镜像标签已发布后才提交，随后由 `docker-publish.yml` 构建该项目。
-Release 版本如 `5.2.4.10` 会使用 LinuxServer 的 `5.2.4` 基础镜像标签；Enhanced Edition 下载仍使用完整版本号。自动更新复用 `CONTENTS_UPDATE_TOKEN`，与镜像发布 workflow 共用队列。
+Release 版本如 `5.2.4.10` 会使用 LinuxServer 的 `5.2.4` 基础镜像标签；Enhanced Edition 下载仍使用完整版本号。
 如果 LinuxServer 尚未发布对应基础镜像，更新任务会失败并在下一次定时运行重试，不会提交触发失败构建的版本。
 
 ### 本地调用与自检

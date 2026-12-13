@@ -6,9 +6,7 @@ import subprocess
 import tempfile
 import unittest
 
-from scripts.ci import (changed_projects, check_platforms, push_paths, qbittorrent_base_version,
-                        release_tag)
-from scripts.qbittorrent_release import update_version
+from scripts.ci import changed_projects, check_platforms, push_paths, release_tag
 
 
 REPO = Path(__file__).resolve().parents[1]
@@ -73,32 +71,6 @@ class ReleaseTests(unittest.TestCase):
         (self.root / "version").mkdir()
         with self.assertRaises(OSError):
             release_tag(self.root, COMMIT)
-
-    def test_qbittorrent_base_version(self):
-        version = self.root / "version"
-        for value, expected in (("5.2.4.10", "5.2.4"), ("5.2.4.11\n", "5.2.4")):
-            version.write_text(value)
-            self.assertEqual(qbittorrent_base_version(self.root), expected)
-        for value in ("5.2.4", "5.2.4.10-beta", "", "5.2.x.10", "5.2.4.10\n\n"):
-            version.write_text(value)
-            with self.subTest(value=value), self.assertRaises(ValueError):
-                qbittorrent_base_version(self.root)
-
-    def test_qbittorrent_release_update(self):
-        version = self.root / "version"
-        version.write_text("5.2.3.10\n")
-        release = {"tag_name": "release-5.2.4.10", "draft": False, "prerelease": False}
-        self.assertEqual(update_version(release, self.root), ("release-5.2.4.10", True))
-        self.assertEqual(version.read_text(), "5.2.4.10\n")
-        self.assertEqual(update_version(release, self.root), ("release-5.2.4.10", False))
-        for invalid in (
-            {**release, "draft": True},
-            {**release, "prerelease": True},
-            {**release, "tag_name": "5.2.4.10"},
-            {**release, "tag_name": "release-5.2.4"},
-        ):
-            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
-                update_version(invalid, self.root)
 
     def test_broken_version_link(self):
         (self.root / "version").symlink_to(self.root / "missing")

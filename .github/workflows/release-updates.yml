@@ -1,0 +1,76 @@
+name: Update upstream releases
+
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Release checks only queue among themselves, not behind image builds.
+concurrency:
+  group: release-updates
+  queue: max
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      # One at a time: each job checks out the main pushed by the previous one.
+      max-parallel: 1
+      matrix:
+        include:
+          - { project: frp, name: frp, repo: fatedier/frp, script: frp_release.py, test: test_frp_release.py }
+          - { project: derper, name: Tailscale derper, repo: tailscale/tailscale, script: tailscale_release.py, test: test_tailscale_release.py }
+          - { project: volto, name: Volto, repo: vcarus/volto, script: volto_release.py, test: test_volto_release.py }
+          - { project: qbittorrent-enhanced, name: qBittorrent Enhanced, repo: c0re100/qBittorrent-Enhanced-Edition, script: qbittorrent_release.py, test: test_qbittorrent_release.py }
+          - { project: aria, name: AriaNg, repo: mayswind/AriaNg, script: aria_release.py, test: test_aria_release.py }
+    name: ${{ matrix.name }}
+    env:
+      PROJECT: ${{ matrix.project }}
+      NAME: ${{ matrix.name }}
+    steps:
+      - name: Validate update token
+        env:
+          UPDATE_TOKEN: ${{ secrets.CONTENTS_UPDATE_TOKEN }}
+        run: test -n "$UPDATE_TOKEN" || { echo 'Set repository secret CONTENTS_UPDATE_TOKEN with Contents write access'; exit 1; }
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          # GITHUB_TOKEN pushes do not trigger the existing push workflow.
+          token: ${{ secrets.CONTENTS_UPDATE_TOKEN }}
+      - name: Run self-checks
+        run: python3 -m unittest discover -s tests -p "${{ matrix.test }}" -v
+      - name: Check latest stable release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ matrix.repo }}
+          SCRIPT: ${{ matrix.script }}
+        run: |
+          gh api "repos/$REPO/releases/latest" > "$RUNNER_TEMP/release.json"
+          python3 "scripts/$SCRIPT" < "$RUNNER_TEMP/release.json" >> "$GITHUB_OUTPUT"
+      - name: Wait for matching LinuxServer base image
+        if: matrix.project == 'qbittorrent-enhanced' && steps.release.outputs.changed == 'true'
+        run: |
+          base_version=$(python3 scripts/ci.py qbittorrent-base-version packages/qbittorrent-enhanced)
+          docker manifest inspect "linuxserver/qbittorrent:$base_version" >/dev/null
+      - name: Commit version update and trigger existing publisher
+        if: steps.release.outputs.changed == 'true'
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add "packages/$PROJECT/version"
+          git commit -m "chore($PROJECT): update to $RELEASE_TAG"
+          git push origin HEAD:main
+          echo "Committed $NAME $RELEASE_TAG; the push workflow handles image publishing." >> "$GITHUB_STEP_SUMMARY"
+      - name: Report unchanged version
+        if: steps.release.outputs.changed == 'false'
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: echo "Already tracking $NAME $RELEASE_TAG; no commit needed." >> "$GITHUB_STEP_SUMMARY"
