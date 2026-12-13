@@ -23,11 +23,11 @@ jobs:
       max-parallel: 1
       matrix:
         include:
-          - { project: frp, name: frp, repo: fatedier/frp, script: frp_release.py, test: test_frp_release.py }
-          - { project: derper, name: Tailscale derper, repo: tailscale/tailscale, script: tailscale_release.py, test: test_tailscale_release.py }
-          - { project: volto, name: Volto, repo: vcarus/volto, script: volto_release.py, test: test_volto_release.py }
-          - { project: qbittorrent-enhanced, name: qBittorrent Enhanced, repo: c0re100/qBittorrent-Enhanced-Edition, script: qbittorrent_release.py, test: test_qbittorrent_release.py }
-          - { project: aria, name: AriaNg, repo: mayswind/AriaNg, script: aria_release.py, test: test_aria_release.py }
+          - { project: frp, name: frp, repo: fatedier/frp, test: test_frp_release.py }
+          - { project: derper, name: Tailscale derper, repo: tailscale/tailscale, test: test_tailscale_release.py }
+          - { project: volto, name: Volto, repo: vcarus/volto, test: test_volto_release.py }
+          - { project: qbittorrent-enhanced, name: qBittorrent Enhanced, repo: c0re100/qBittorrent-Enhanced-Edition, test: test_qbittorrent_release.py }
+          - { project: aria, name: AriaNg, repo: mayswind/AriaNg, test: test_aria_release.py }
     name: ${{ matrix.name }}
     env:
       PROJECT: ${{ matrix.project }}
@@ -49,10 +49,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ matrix.repo }}
-          SCRIPT: ${{ matrix.script }}
         run: |
           gh api "repos/$REPO/releases/latest" > "$RUNNER_TEMP/release.json"
-          python3 "scripts/$SCRIPT" < "$RUNNER_TEMP/release.json" >> "$GITHUB_OUTPUT"
+          python3 scripts/release.py "$PROJECT" < "$RUNNER_TEMP/release.json" >> "$GITHUB_OUTPUT"
       - name: Wait for matching LinuxServer base image
         if: matrix.project == 'qbittorrent-enhanced' && steps.release.outputs.changed == 'true'
         run: |

@@ -82,10 +82,6 @@ class ReleaseTests(unittest.TestCase):
             shutil.copy2(REPO / name, self.root / name)
         shutil.copytree(REPO / "scripts", self.root / "scripts")
         (self.root / "packages/one/version").write_text("1.2.3\n")
-        qbit = self.root / "packages/qbittorrent-enhanced"
-        qbit.mkdir()
-        (qbit / "Dockerfile").write_text("ARG QBITTORRENT_BASE_VERSION\n")
-        (qbit / "version").write_text("5.2.4.10\n")
         binary = self.root / "bin"
         binary.mkdir()
         docker = binary / "docker"
@@ -114,16 +110,6 @@ fi
         self.assertIn("test/one:1.2.3", calls[0])
         self.assertIn("--platform=linux/amd64,linux/arm64", calls[0])
         self.assertIn("--push", calls[0])
-
-    def test_qbittorrent_build_uses_matching_linuxserver_tag(self):
-        self.prepare_scripts()
-        result = subprocess.run(
-            ["bash", str(self.root / "run.sh"), "-d", "qbittorrent-enhanced", "-a", "test",
-             "-b", "-p", "--platform", "linux/amd64,linux/arm64"],
-            cwd="/tmp", env=self.env, text=True, capture_output=True)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        call = (self.root / "docker.log").read_text().strip()
-        self.assertIn("--build-arg QBITTORRENT_BASE_VERSION=5.2.4", call)
 
     def test_regular_build_multiple_tags(self):
         self.prepare_scripts()

@@ -3,7 +3,7 @@ import tempfile
 import unittest
 
 from scripts.ci import changed_projects, release_tag
-from scripts.frp_release import update_version
+from scripts.release import update_version
 
 
 class FrpReleaseTests(unittest.TestCase):
@@ -12,9 +12,9 @@ class FrpReleaseTests(unittest.TestCase):
             directory = Path(temp)
             (directory / "version").write_text("0.71.0\n")
             release = dict(tag_name="v0.72.0", draft=False, prerelease=False)
-            self.assertEqual(update_version(release, directory), ("v0.72.0", True))
+            self.assertEqual(update_version("frp", release, directory), ("v0.72.0", True))
             self.assertEqual((directory / "version").read_text(), "0.72.0\n")
-            self.assertEqual(update_version(release, directory), ("v0.72.0", False))
+            self.assertEqual(update_version("frp", release, directory), ("v0.72.0", False))
 
     def test_invalid_releases_do_not_change_version(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -27,7 +27,7 @@ class FrpReleaseTests(unittest.TestCase):
                       dict(tag_name="v0.72.0", draft=False, prerelease=True), {}]
             for release in cases:
                 with self.subTest(release=release), self.assertRaises((ValueError, KeyError)):
-                    update_version(release, directory)
+                    update_version("frp", release, directory)
                 self.assertEqual(version.read_text(), "0.71.0\n")
 
     def test_version_commit_selects_frp_for_existing_publisher(self):

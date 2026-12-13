@@ -3,7 +3,7 @@ import unittest
 import tempfile
 
 from scripts.ci import changed_projects, release_tag
-from scripts.volto_release import update_version
+from scripts.release import update_version
 
 
 class VoltoReleaseTests(unittest.TestCase):
@@ -12,10 +12,10 @@ class VoltoReleaseTests(unittest.TestCase):
             directory = Path(temp)
             (directory / "version").write_text("1.7.0\n")
             release = dict(tag_name="v1.8.5", draft=False, prerelease=False)
-            self.assertEqual(update_version(release, directory), ("v1.8.5", True))
+            self.assertEqual(update_version("volto", release, directory), ("v1.8.5", True))
             self.assertEqual((directory / "version").read_text(), "1.8.5\n")
             self.assertEqual(release_tag(directory, "a" * 40), "1.8.5")
-            self.assertEqual(update_version(release, directory), ("v1.8.5", False))
+            self.assertEqual(update_version("volto", release, directory), ("v1.8.5", False))
 
     def test_invalid_releases_do_not_change_build_input(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -28,7 +28,7 @@ class VoltoReleaseTests(unittest.TestCase):
                       dict(tag_name="v1.8.5", draft=False, prerelease=True), {}]
             for release in cases:
                 with self.subTest(release=release), self.assertRaises((ValueError, KeyError)):
-                    update_version(release, directory)
+                    update_version("volto", release, directory)
                 self.assertEqual(version.read_text(), "1.7.0\n")
 
     def test_version_commit_selects_volto_for_existing_publisher(self):

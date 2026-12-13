@@ -4,7 +4,7 @@ import tempfile
 import unittest
 
 from scripts.ci import changed_projects, release_tag
-from scripts.tailscale_release import update_version
+from scripts.release import update_version
 
 
 class TailscaleReleaseTests(unittest.TestCase):
@@ -13,9 +13,9 @@ class TailscaleReleaseTests(unittest.TestCase):
             directory = Path(temp)
             (directory / "version").write_text("v1.104.5\n")
             release = dict(tag_name="v1.104.6", draft=False, prerelease=False)
-            self.assertEqual(update_version(release, directory), ("v1.104.6", True))
+            self.assertEqual(update_version("derper", release, directory), ("v1.104.6", True))
             self.assertEqual(release_tag(directory, "a" * 40), "v1.104.6")
-            self.assertEqual(update_version(release, directory), ("v1.104.6", False))
+            self.assertEqual(update_version("derper", release, directory), ("v1.104.6", False))
 
     def test_invalid_releases_do_not_change_build_input(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -28,7 +28,7 @@ class TailscaleReleaseTests(unittest.TestCase):
                       dict(tag_name="v1.104.6", draft=False, prerelease=True), {}]
             for release in cases:
                 with self.subTest(release=release), self.assertRaises((ValueError, KeyError)):
-                    update_version(release, directory)
+                    update_version("derper", release, directory)
                 self.assertEqual(version.read_text(), "v1.104.5\n")
 
     def test_derper_uses_existing_push_selection(self):
@@ -57,7 +57,7 @@ class TailscaleReleaseTests(unittest.TestCase):
             git("add", ".")
             git("commit", "-qm", "initial")
             before = git("rev-parse", "HEAD")
-            update_version(dict(tag_name="v1.104.6", draft=False, prerelease=False), directory)
+            update_version("derper", dict(tag_name="v1.104.6", draft=False, prerelease=False), directory)
             git("add", "packages/derper/version")
             git("commit", "-qm", "chore(derper): update to v1.104.6")
             after = git("rev-parse", "HEAD")
